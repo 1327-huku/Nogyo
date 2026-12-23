@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>やすらぎ農園 DX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+
+:root {
+  --glass: rgba(20, 38, 31, 0.75);
+  --leaf: #92d68c;
+  --gold: #ffd36b;
+  --ink: #eef5ea;
+  --bg: #10201a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; font-family: 'Zen Maru Gothic', sans-serif; color: var(--ink); background: var(--bg); user-select: none; }
+#gl-container { position: absolute; inset: 0; }
+.pointer { pointer-events: auto; }
+
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+
+#hud { position: absolute; inset: 0; pointer-events: none; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; }
+.top-bar { display: flex; justify-content: space-between; align-items: flex-start; }
+.status-panel { padding: 15px 25px; display: flex; gap: 20px; font-size: 1.2rem; align-items: center; font-weight: bold; }
+.status-item { display: flex; align-items: center; gap: 8px; }
+
+.hotbar { display: flex; gap: 12px; align-self: center; padding: 12px; margin-bottom: 20px; align-items: center; }
+.divider { width: 2px; height: 30px; background: rgba(255,255,255,0.2); border-radius: 1px; }
+
+.btn {
+  padding: 12px 20px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background: rgba(0,0,0,0.4);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+  font-weight: bold;
+  font-size: 1rem;
+}
+.btn:hover { background: rgba(255,255,255,0.15); transform: translateY(-2px); }
+.btn:active { transform: translateY(0); }
+.btn.active { border-color: var(--leaf); background: rgba(146, 214, 140, 0.15); color: var(--leaf); }
+.btn.highlight { border-color: var(--gold); color: var(--gold); }
+.seed-select { appearance: none; text-align: center; cursor: pointer; padding-right: 30px; background-image: url('data:image/svg+xml;utf8,<svg fill="%23ffffff" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M7 10l5 5 5-5z"/></svg>'); background-repeat: no-repeat; background-position-x: 100%; background-position-y: 5px; }
+.seed-select option { background: #223322; color: #fff; }
+.speed-controls { display: flex; gap: 5px; }
+
+/* Shop Modal */
+#shop-modal { position: absolute; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 10; pointer-events: auto; backdrop-filter: blur(8px); }
+.shop-content { padding: 40px; width: 700px; max-width: 95%; max-height: 85vh; overflow-y: auto; }
+.shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.shop-item { background: rgba(0,0,0,0.5); padding: 20px; border-radius: 12px; display: flex; flex-direction: column; gap: 10px; border: 1px solid rgba(255,255,255,0.1); }
+.shop-item h4 { margin: 0; font-size: 1.1rem; color: var(--leaf); }
+.shop-item p { margin: 0; font-size: 0.9rem; color: #ccc; }
+.close-btn { background: #c95c5c; margin-top: 30px; width: 100%; font-size: 1.1rem; }
+.close-btn:hover { background: #d96c6c; }
+.gold-text { color: var(--gold); font-weight: bold; }
+
+/* Toasts */
+#toasts { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 10px; pointer-events: none; z-index: 50;}
+.toast { background: var(--glass); padding: 12px 25px; border-radius: 30px; border: 1px solid var(--leaf); font-weight: bold; animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards, fadeOut 0.5s 2.5s forwards; }
+@keyframes popIn { from { opacity: 0; transform: translateY(20px) scale(0.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes fadeOut { to { opacity: 0; visibility: hidden; } }
+
+</style>
+</head>
+<body>
+
+<div id="gl-container"></div>
+
+<div id="hud">
+  <!-- 上部ステータス -->
+  <div class="top-bar pointer">
+    <div class="glass status-panel">
+      <div class="status-item"><span id="ui-season">春</span> <span id="ui-day">1日目</span></div>
+      <div class="status-item"><span style="color:#ffd36b;">⌚</span> <span id="ui-time">06:00</span></div>
+      <div class="status-item"><span style="color:#ffd36b;">💰</span> <span id="ui-coins">300</span> G</div>
+      <div class="status-item"><span style="color:#92d68c;">★</span> Lv <span id="ui-level">1</span></div>
+    </div>
+    <div class="glass status-panel" style="gap: 10px;">
+      <button class="btn" id="btn-cam-left">◀ 回転</button>
+      <button class="btn" id="btn-cam-right">回転 ▶</button>
+      <button class="btn highlight" id="btn-shop">🛒 ショップ</button>
+      <button class="btn" id="btn-reset">♻️ リセット</button>
+    </div>
+  </div>
+
+  <!-- 下部ツールバー -->
+  <div class="hotbar glass pointer">
+    <button class="btn active" data-tool="hoe">🌿 クワ</button>
+    <button class="btn" data-tool="water">💧 じょうろ</button>
+    <button class="btn" data-tool="hand">✋ 収穫</button>
+    <div class="divider"></div>
+    <select id="seed-select" class="btn seed-select"></select>
+    <button class="btn" data-tool="seed">🌱 種まき</button>
+    <div class="divider"></div>
+    <div class="speed-controls">
+      <button class="btn" data-speed="0">⏸</button>
+      <button class="btn active" data-speed="1">▶</button>
+      <button class="btn" data-speed="5">⏩</button>
+    </div>
+  </div>
+</div>
+
+<!-- ショップモーダル -->
+<div id="shop-modal">
+  <div class="shop-content glass">
+    <h2 style="margin-top:0; color:var(--leaf); border-bottom: 2px solid var(--leaf); padding-bottom: 10px;">やすらぎショップ</h2>
+    <div style="display:flex; justify-content:space-between; margin-bottom: 20px;">
+      <span>所持金: <span id="shop-coins" class="gold-text"></span> G</span>
+    </div>
+    
+    <h3>🔧 道具アップグレード</h3>
+    <div class="shop-grid" id="shop-tools"></div>
+    
+    <h3 style="margin-top:20px;">🚜 農地拡張</h3>
+    <div class="shop-grid" id="shop-farm"></div>
+
+    <button class="btn close-btn" id="btn-close-shop">閉じる</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+
+const CROP_DATA = {
+  turnip: { id: 'turnip', name: 'カブ', cost: 10, sell: 40, growDays: 3, regrowDays: 0, seasons: [0, 1], color: 0xffffff, shape: 'sphere', scale: 0.35, yOffset: 0.2 },
+  tomato: { id: 'tomato', name: 'トマト', cost: 30, sell: 60, growDays: 4, regrowDays: 2, seasons: [1, 2], color: 0xff4433, shape: 'sphere', scale: 0.25, yOffset: 0.4 },
+  corn: { id: 'corn', name: 'トウモロコシ', cost: 50, sell: 120, growDays: 5, regrowDays: 3, seasons: [1], color: 0xffdd33, shape: 'cylinder', scale: 0.25, yOffset: 0.5 },
+  pumpkin: { id: 'pumpkin', name: 'カボチャ', cost: 80, sell: 250, growDays: 6, regrowDays: 0, seasons: [2], color: 0xff8800, shape: 'sphere', scale: 0.45, yOffset: 0.3 },
+  strawberry: { id: 'strawberry', name: 'イチゴ', cost: 40, sell: 70, growDays: 4, regrowDays: 2, seasons: [0], color: 0xff3366, shape: 'cone', scale: 0.2, yOffset: 0.25 },
+  wheat: { id: 'wheat', name: 'コムギ', cost: 20, sell: 50, growDays: 3, regrowDays: 0, seasons: [0, 1, 2], color: 0xddcc55, shape: 'stalks', scale: 0.1, yOffset: 0.4 },
+  radish: { id: 'radish', name: 'ダイコン', cost: 15, sell: 50, growDays: 4, regrowDays: 0, seasons: [2, 3], color: 0xeeeeee, shape: 'cylinder', scale: 0.2, yOffset: 0.3 }
+};
+
+const SEASONS = ['春', '夏', '秋', '冬'];
+
+const UPGRADES = {
+  hoe: [
+    { level: 1, name: '普通のクワ', cost: 0, desc: '1マス耕せる', range: 1 },
+    { level: 2, name: '銅のクワ', cost: 800, desc: '縦横3マス耕せる', range: 3 },
+    { level: 3, name: '銀のクワ', cost: 3000, desc: '3x3マス耕せる', range: 9 }
+  ],
+  water: [
+    { level: 1, name: '普通のじょうろ', cost: 0, desc: '1マス水やり', range: 1 },
+    { level: 2, name: '銅のじょうろ', cost: 800, desc: '縦横3マス水やり', range: 3 },
+    { level: 3, name: '銀のじょうろ', cost: 3000, desc: '3x3マス水やり', range: 9 }
+  ],
+  farm: [
+    { level: 1, name: '小さな畑', cost: 0, desc: '5x5マス', size: 5 },
+    { level: 2, name: '中くらいの畑', cost: 1500, desc: '7x7マスに拡張', size: 7 },
+    { level: 3, name: '大きな畑', cost: 5000, desc: '9x9マスに拡張', size: 9 },
+    { level: 4, name: '広大な畑', cost: 15000, desc: '11x11マスに拡張', size: 11 }
+  ]
+};
+
+let GAME_STATE = {
+  coins: 300,
+  xp: 0,
+  level: 1,
+  day: 1,
+  season: 0,
+  time: 6,
+  speed: 1,
+  tools: { hoe: 1, water: 1 },
+  farmLevel: 1,
+  activeSeed: 'turnip'
+};
+
+let activeMode = 'hoe';
+
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x84c9f3);
+scene.fog = new THREE.FogExp2(0x84c9f3, 0.025);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+let camAngle = Math.PI / 4;
+const camRadius = 18;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.getElementById('gl-container').appendChild(renderer.domElement);
+
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+scene.add(ambientLight);
+
+const sunLight = new THREE.DirectionalLight(0xffffee, 1.2);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 2048;
+sunLight.shadow.mapSize.height = 2048;
+sunLight.shadow.camera.left = -20;
+sunLight.shadow.camera.right = 20;
+sunLight.shadow.camera.top = 20;
+sunLight.shadow.camera.bottom = -20;
+sunLight.shadow.camera.near = 0.5;
+sunLight.shadow.camera.far = 100;
+scene.add(sunLight);
+
+const worldGroup = new THREE.Group();
+scene.add(worldGroup);
+
+const groundGeo = new THREE.PlaneGeometry(120, 120);
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x4f9c5c, roughness: 0.9 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = 0;
+ground.receiveShadow = true;
+worldGroup.add(ground);
+
+function createTree(x, z) {
+  const group = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 1.5, 6), new THREE.MeshStandardMaterial({color: 0x5c4033, roughness: 1}));
+  trunk.position.y = 0.75;
+  trunk.castShadow = true;
+  trunk.receiveShadow = true;
+  
+  const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.8, 4, 7), new THREE.MeshStandardMaterial({color: 0x2e8b57, roughness: 0.8}));
+  leaves.position.y = 3;
+  leaves.castShadow = true;
+  leaves.receiveShadow = true;
+  
+  group.add(trunk, leaves);
+  group.position.set(x, 0, z);
+  return group;
+}
+
+for(let i=0; i<60; i++) {
+  let x = (Math.random() - 0.5) * 100;
+  let z = (Math.random() - 0.5) * 100;
+  if (Math.abs(x) < 16 && Math.abs(z) < 16) continue;
+  worldGroup.add(createTree(x, z));
+}
+
+function updateLighting(time) {
+  let angle = ((time - 6) / 24) * Math.PI * 2;
+  sunLight.position.set(Math.cos(angle)*40, Math.sin(angle)*40, Math.sin(angle)*15);
+  
+  let intensity = Math.sin(angle);
+  if(intensity < 0) intensity = 0;
+  
+  sunLight.intensity = intensity * 1.5;
+  ambientLight.intensity = 0.15 + intensity * 0.45;
+  
+  const skyDay = new THREE.Color(0x84c9f3);
+  const skyNight = new THREE.Color(0x0a101a);
+  const skySunset = new THREE.Color(0xff8855);
+  
+  let targetColor;
+  if(time >= 4 && time < 7) targetColor = skyNight.clone().lerp(skySunset, (time-4)/3);
+  else if(time >= 7 && time < 9) targetColor = skySunset.clone().lerp(skyDay, (time-7)/2);
+  else if(time >= 9 && time < 16) targetColor = skyDay;
+  else if(time >= 16 && time < 18) targetColor = skyDay.clone().lerp(skySunset, (time-16)/2);
+  else if(time >= 18 && time < 20) targetColor = skySunset.clone().lerp(skyNight, (time-18)/2);
+  else targetColor = skyNight;
+  
+  scene.background = targetColor;
+  scene.fog.color = targetColor;
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+
+let grid = [];
+const farmGroup = new THREE.Group();
+worldGroup.add(farmGroup);
+
+const mats = {
+  soilRaw: new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.9 }),
+  soilWet: new THREE.MeshStandardMaterial({ color: 0x4a2e12, roughness: 0.6 }),
+  selector: new THREE.MeshBasicMaterial({ color: 0xffd36b, wireframe: true, transparent: true, opacity: 0.6 }),
+  seed: new THREE.MeshStandardMaterial({ color: 0x332211 })
+};
+
+let selector = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.2, 1.05), mats.selector);
+selector.visible = false;
+scene.add(selector);
+
+function buildGrid() {
+  while(farmGroup.children.length > 0){ 
+      farmGroup.remove(farmGroup.children[0]); 
+  }
+  
+  let size = UPGRADES.farm[GAME_STATE.farmLevel - 1].size;
+  let offset = (size - 1) / 2;
+  const cellGeo = new THREE.BoxGeometry(0.96, 0.1, 0.96);
+  
+  let newGrid = [];
+  
+  for(let x = 0; x < size; x++) {
+    for(let z = 0; z < size; z++) {
+      const mesh = new THREE.Mesh(cellGeo, mats.soilRaw);
+      mesh.position.set(x - offset, 0.05, z - offset);
+      mesh.receiveShadow = true;
+      farmGroup.add(mesh);
+      
+      let existing = grid.find(c => c.x === x && c.z === z);
+      if(existing) {
+         existing.mesh = mesh;
+         mesh.material = existing.watered ? mats.soilWet : mats.soilRaw;
+         if(existing.state === 'unplowed') mesh.visible = false;
+         newGrid.push(existing);
+         if(existing.crop) updateCropMesh(existing);
+      } else {
+         mesh.visible = false;
+         newGrid.push({ x, z, mesh, state: 'unplowed', watered: false, crop: null, growth: 0, meshObj: null });
+      }
+    }
+  }
+  grid = newGrid;
+}
+
+function updateCropMesh(cell) {
+  if(cell.meshObj) { farmGroup.remove(cell.meshObj); cell.meshObj = null; }
+  if(!cell.crop) return;
+
+  const cdata = CROP_DATA[cell.crop];
+  const group = new THREE.Group();
+  group.position.copy(cell.mesh.position);
+  group.position.y += 0.05;
+
+  if(cell.growth === 0) {
+    const seed = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,0.08), mats.seed);
+    group.add(seed);
+  } else if(cell.growth < cdata.growDays) {
+    let scale = 0.3 + (cell.growth / cdata.growDays) * 0.5;
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.2*scale, 0.6*scale, 4), new THREE.MeshStandardMaterial({color: 0x88cc44}));
+    leaf.position.y = 0.3 * scale;
+    leaf.castShadow = true;
+    group.add(leaf);
+  } else {
+    const fruitMat = new THREE.MeshStandardMaterial({color: cdata.color, roughness: 0.5});
+    let fruit;
+    
+    if(cdata.shape === 'sphere') fruit = new THREE.Mesh(new THREE.SphereGeometry(cdata.scale), fruitMat);
+    else if(cdata.shape === 'cylinder') fruit = new THREE.Mesh(new THREE.CylinderGeometry(cdata.scale, cdata.scale, cdata.scale*2.5), fruitMat);
+    else if(cdata.shape === 'cone') fruit = new THREE.Mesh(new THREE.ConeGeometry(cdata.scale, cdata.scale*2), fruitMat);
+    else if(cdata.shape === 'stalks') fruit = new THREE.Mesh(new THREE.BoxGeometry(0.1, cdata.scale*3, 0.1), fruitMat);
+    else fruit = new THREE.Mesh(new THREE.SphereGeometry(cdata.scale), fruitMat);
+
+    fruit.position.y = cdata.yOffset;
+    fruit.castShadow = true;
+    
+    const baseLeaves = new THREE.Mesh(new THREE.ConeGeometry(cdata.scale*1.2, 0.2, 5), new THREE.MeshStandardMaterial({color: 0x3e7a3e}));
+    baseLeaves.position.y = 0.05;
+    group.add(baseLeaves, fruit);
+  }
+  
+  farmGroup.add(group);
+  cell.meshObj = group;
+}
+
+let hoveredCell = null;
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+window.addEventListener('pointermove', e => {
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const intersects = raycaster.intersectObjects(grid.map(c => c.mesh));
+  
+  if(intersects.length > 0) {
+    const mesh = intersects[0].object;
+    hoveredCell = grid.find(c => c.mesh === mesh);
+    selector.position.copy(mesh.position);
+    selector.visible = true;
+  } else {
+    hoveredCell = null;
+    selector.visible = false;
+  }
+});
+
+function getAffectedCells(centerCell, range) {
+  let cells = [centerCell];
+  if (range === 3) {
+    let c1 = grid.find(c => c.x === centerCell.x && c.z === centerCell.z - 1);
+    let c2 = grid.find(c => c.x === centerCell.x && c.z === centerCell.z + 1);
+    let c3 = grid.find(c => c.x === centerCell.x - 1 && c.z === centerCell.z);
+    let c4 = grid.find(c => c.x === centerCell.x + 1 && c.z === centerCell.z);
+    if(c1) cells.push(c1); if(c2) cells.push(c2); if(c3) cells.push(c3); if(c4) cells.push(c4);
+  } else if (range === 9) {
+    for(let dx=-1; dx<=1; dx++) {
+      for(let dz=-1; dz<=1; dz++) {
+        if(dx===0 && dz===0) continue;
+        let c = grid.find(c => c.x === centerCell.x+dx && c.z === centerCell.z+dz);
+        if(c) cells.push(c);
+      }
+    }
+  }
+  return cells;
+}
+
+window.addEventListener('pointerdown', e => {
+  if(!hoveredCell || e.target.closest('#hud') || e.target.closest('#shop-modal')) return;
+  
+  let range = 1;
+  if(activeMode === 'hoe') range = UPGRADES.hoe[GAME_STATE.tools.hoe - 1].range;
+  if(activeMode === 'water') range = UPGRADES.water[GAME_STATE.tools.water - 1].range;
+  
+  const cells = getAffectedCells(hoveredCell, range);
+  let acted = false;
+  
+  cells.forEach(cell => {
+    if(activeMode === 'hoe' && cell.state === 'unplowed') {
+      cell.state = 'plowed';
+      cell.mesh.visible = true;
+      acted = true;
+    } 
+    else if(activeMode === 'water' && (cell.state === 'plowed' || cell.state === 'planted')) {
+      cell.watered = true;
+      cell.mesh.material = mats.soilWet;
+      acted = true;
+    }
+    else if(activeMode === 'seed' && cell.state === 'plowed') {
+      const cdata = CROP_DATA[GAME_STATE.activeSeed];
+      if(GAME_STATE.coins >= cdata.cost && cdata.seasons.includes(GAME_STATE.season)) {
+        GAME_STATE.coins -= cdata.cost;
+        cell.state = 'planted';
+        cell.crop = GAME_STATE.activeSeed;
+        cell.growth = 0;
+        updateCropMesh(cell);
+        acted = true;
+      }
+    }
+    else if(activeMode === 'hand' && cell.state === 'planted') {
+      const cdata = CROP_DATA[cell.crop];
+      if(cell.growth >= cdata.growDays) {
+        GAME_STATE.coins += cdata.sell;
+        GAME_STATE.xp += 15;
+        showToast(`${cdata.name}を収穫！ +${cdata.sell}G`);
+        
+        if(cdata.regrowDays > 0) {
+          cell.growth -= cdata.regrowDays;
+          updateCropMesh(cell);
+        } else {
+          cell.state = 'plowed';
+          cell.crop = null;
+          cell.watered = false;
+          cell.mesh.material = mats.soilRaw;
+          updateCropMesh(cell);
+        }
+        acted = true;
+      }
+    }
+  });
+  
+  if(acted) {
+    updateUI();
+    saveGame();
+  }
+});
+
+
+function updateUI() {
+  document.getElementById('ui-season').innerText = SEASONS[GAME_STATE.season];
+  document.getElementById('ui-day').innerText = `${GAME_STATE.day}日目`;
+  
+  let h = Math.floor(GAME_STATE.time).toString().padStart(2, '0');
+  let m = Math.floor((GAME_STATE.time % 1) * 60).toString().padStart(2, '0');
+  document.getElementById('ui-time').innerText = `${h}:${m}`;
+  
+  document.getElementById('ui-coins').innerText = GAME_STATE.coins;
+  
+  let newLevel = Math.floor(GAME_STATE.xp / 100) + 1;
+  if(newLevel > GAME_STATE.level) {
+      GAME_STATE.level = newLevel;
+      showToast(`レベルアップ！ Lv${GAME_STATE.level}`);
+  }
+  document.getElementById('ui-level').innerText = GAME_STATE.level;
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerText = msg;
+  document.getElementById('toasts').appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+document.querySelectorAll('[data-tool]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    document.querySelectorAll('[data-tool]').forEach(b => b.classList.remove('active'));
+    e.currentTarget.classList.add('active');
+    activeMode = e.currentTarget.dataset.tool;
+  });
+});
+
+document.querySelectorAll('[data-speed]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    document.querySelectorAll('[data-speed]').forEach(b => b.classList.remove('active'));
+    e.currentTarget.classList.add('active');
+    GAME_STATE.speed = parseFloat(e.currentTarget.dataset.speed);
+  });
+});
+
+function populateSeeds() {
+  const sel = document.getElementById('seed-select');
+  sel.innerHTML = '';
+  for(const [key, data] of Object.entries(CROP_DATA)) {
+    if(data.seasons.includes(GAME_STATE.season)) {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.innerText = `${data.name} (${data.cost}G)`;
+      if(key === GAME_STATE.activeSeed) opt.selected = true;
+      sel.appendChild(opt);
+    }
+  }
+  if(sel.options.length > 0 && !CROP_DATA[GAME_STATE.activeSeed].seasons.includes(GAME_STATE.season)) {
+     GAME_STATE.activeSeed = sel.options[0].value;
+  }
+}
+document.getElementById('seed-select').addEventListener('change', e => {
+  GAME_STATE.activeSeed = e.target.value;
+  document.querySelector('[data-tool="seed"]').click();
+});
+
+document.getElementById('btn-shop').addEventListener('click', () => {
+  document.getElementById('shop-modal').style.display = 'flex';
+  document.getElementById('shop-coins').innerText = GAME_STATE.coins;
+  renderShop();
+});
+document.getElementById('btn-close-shop').addEventListener('click', () => {
+  document.getElementById('shop-modal').style.display = 'none';
+});
+
+function renderShop() {
+  const toolsDiv = document.getElementById('shop-tools');
+  const farmDiv = document.getElementById('shop-farm');
+  toolsDiv.innerHTML = ''; farmDiv.innerHTML = '';
+  
+  let nextHoe = UPGRADES.hoe[GAME_STATE.tools.hoe];
+  if(nextHoe) toolsDiv.appendChild(createShopItem(nextHoe, () => buyUpgrade('hoe', nextHoe.cost)));
+  
+  let nextWater = UPGRADES.water[GAME_STATE.tools.water];
+  if(nextWater) toolsDiv.appendChild(createShopItem(nextWater, () => buyUpgrade('water', nextWater.cost)));
+  
+  let nextFarm = UPGRADES.farm[GAME_STATE.farmLevel];
+  if(nextFarm) farmDiv.appendChild(createShopItem(nextFarm, () => buyUpgrade('farm', nextFarm.cost)));
+}
+
+function createShopItem(item, buyFunc) {
+  const div = document.createElement('div');
+  div.className = 'shop-item';
+  div.innerHTML = `<h4>${item.name}</h4><p>${item.desc}</p><b>${item.cost} G</b>`;
+  const btn = document.createElement('button');
+  btn.className = 'btn highlight';
+  btn.innerText = '購入する';
+  btn.onclick = buyFunc;
+  if(GAME_STATE.coins < item.cost) { btn.disabled = true; btn.style.opacity = '0.5'; }
+  div.appendChild(btn);
+  return div;
+}
+
+function buyUpgrade(type, cost) {
+  if(GAME_STATE.coins >= cost) {
+    GAME_STATE.coins -= cost;
+    if(type === 'hoe') GAME_STATE.tools.hoe++;
+    if(type === 'water') GAME_STATE.tools.water++;
+    if(type === 'farm') {
+       GAME_STATE.farmLevel++;
+       buildGrid();
+    }
+    showToast('購入しました！');
+    document.getElementById('shop-coins').innerText = GAME_STATE.coins;
+    renderShop();
+    updateUI();
+    saveGame();
+  }
+}
+
+document.getElementById('btn-cam-left').addEventListener('click', () => camAngle += Math.PI/4);
+document.getElementById('btn-cam-right').addEventListener('click', () => camAngle -= Math.PI/4);
+
+function saveGame() {
+  const save = { state: GAME_STATE, grid: grid.map(c => ({x: c.x, z: c.z, state: c.state, watered: c.watered, crop: c.crop, growth: c.growth})) };
+  localStorage.setItem('yasuragi_dx_save', JSON.stringify(save));
+}
+function loadGame() {
+  const saved = localStorage.getItem('yasuragi_dx_save');
+  if(saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      GAME_STATE = parsed.state;
+      buildGrid();
+      parsed.grid.forEach(sc => {
+         let cell = grid.find(c => c.x === sc.x && c.z === sc.z);
+         if(cell) {
+             cell.state = sc.state;
+             cell.watered = sc.watered;
+             cell.crop = sc.crop;
+             cell.growth = sc.growth;
+             if(cell.state !== 'unplowed') cell.mesh.visible = true;
+             cell.mesh.material = cell.watered ? mats.soilWet : mats.soilRaw;
+             if(cell.crop) updateCropMesh(cell);
+         }
+      });
+      showToast("データをロードしました");
+    } catch(e) { console.error("Load failed", e); buildGrid(); }
+  } else {
+    buildGrid();
+  }
+  populateSeeds();
+}
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  if(confirm("データをリセットして最初からやり直しますか？")) {
+    localStorage.removeItem('yasuragi_dx_save');
+    location.reload();
+  }
+});
+
+
+let lastTime = performance.now();
+
+function animate() {
+  requestAnimationFrame(animate);
+  let now = performance.now();
+  let dt = (now - lastTime) / 1000;
+  lastTime = now;
+
+  if(GAME_STATE.speed > 0) {
+    GAME_STATE.time += dt * GAME_STATE.speed * 0.4;
+    
+    if(GAME_STATE.time >= 24) {
+      GAME_STATE.time = 0;
+      GAME_STATE.day++;
+      processNextDay();
+      
+      if(GAME_STATE.day > 30) {
+        GAME_STATE.day = 1;
+        GAME_STATE.season = (GAME_STATE.season + 1) % 4;
+        showToast(`${SEASONS[GAME_STATE.season]}になりました！`);
+        populateSeeds();
+      }
+    }
+  }
+  
+  updateLighting(GAME_STATE.time);
+  updateUI();
+
+  const targetX = Math.cos(camAngle) * camRadius;
+  const targetZ = Math.sin(camAngle) * camRadius;
+  camera.position.x += (targetX - camera.position.x) * 0.1;
+  camera.position.z += (targetZ - camera.position.z) * 0.1;
+  camera.position.y += (16 - camera.position.y) * 0.1;
+  camera.lookAt(0, 0, 0);
+
+  renderer.render(scene, camera);
+}
+
+function processNextDay() {
+  grid.forEach(cell => {
+    if(cell.state === 'planted' && cell.watered) {
+      cell.growth++;
+      updateCropMesh(cell);
+    }
+    if(cell.state === 'plowed' || cell.state === 'planted') {
+      cell.watered = false;
+      cell.mesh.material = mats.soilRaw;
+    }
+  });
+  showToast(`朝になりました（${GAME_STATE.day}日目）`);
+  saveGame();
+}
+
+loadGame();
+animate();
+
+</script>
+</body>
+</html>
