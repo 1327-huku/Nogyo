@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>やすらぎ農園</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* ご提示いただいたやすらぎ農園 — 苔色のすりガラス HUD CSS */
+:root {
+  --ink: #eef5ea; --ink-dim: #b4c8b8;
+  --glass: rgba(20, 38, 31, .62); --glass-hi: rgba(36, 62, 49, .78);
+  --line: rgba(255, 255, 255, .15);
+  --leaf: #92d68c; --leaf-d: #4f9c5c;
+  --gold: #ffd36b; --water: #84c9f3; --warn: #ff9f84;
+  --font: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+  --font-d: "Klee One", "Zen Maru Gothic", "Hiragino Mincho ProN", serif;
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #10201a; color: var(--ink); font-family: var(--font); font-size: 15px; }
+button { font: inherit; color: inherit; cursor: pointer; border: none; background: transparent; }
+button:focus-visible, input:focus-visible, select:focus-visible, #gl:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#app { position: relative; width: 100%; height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ic.gold { color: var(--gold); } .ic.leaf { color: var(--leaf); } .ic.flip { transform: scaleX(-1); }
+.glass { background: var(--glass); -webkit-backdrop-filter: blur(14px) saturate(1.25); backdrop-filter: blur(14px) saturate(1.25); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 10px 32px rgba(4, 14, 10, .28), inset 0 1px 0 rgba(255, 255, 255, .09); }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--leaf); box-shadow: 0 0 0 3px rgba(255, 255, 255, .12); flex: none; }
+
+/* HUD配置とスタイル */
+#hud { position: absolute; inset: 0; pointer-events: none; }
+#hud > * { pointer-events: auto; position: absolute; }
+#clock { top: 12px; left: 12px; padding: 10px 14px 11px; width: 236px; display: flex; flex-direction: column; gap: 8px; }
+.clock-top { display: flex; align-items: center; gap: 10px; }
+.clock-date { display: flex; align-items: baseline; gap: 6px; flex: 1; min-width: 0; }
+.clock-date b { font-family: var(--font-d); font-size: 24px; line-height: 1; }
+.clock-date span { font-size: 15px; font-weight: 700; }
+.clock-time { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 17px; color: var(--gold); }
+.clock-mid { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.wx { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-dim); font-size: 13px; }
+.speed { display: inline-flex; gap: 3px; background: rgba(0, 0, 0, .18); border-radius: 12px; padding: 3px; }
+.speed button { width: 32px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--ink-dim); transition: background .15s, color .15s; }
+.speed button.active { background: var(--leaf); color: #10201a; }
+
+#status { top: 12px; right: 12px; display: flex; gap: 12px; align-items: flex-start; }
+.coin-card, .lv-card, .serene { padding: 8px 16px; display: flex; align-items: center; gap: 8px; font-weight: bold; }
+.lv-card { flex-direction: column; align-items: flex-start; gap: 4px; }
+.lv-badge { display: flex; align-items: center; gap: 4px; color: var(--gold); }
+.lv-line { display: flex; gap: 8px; font-size: 12px; color: var(--ink-dim); }
+.bar { width: 100px; height: 4px; background: rgba(0,0,0,0.3); border-radius: 2px; overflow: hidden; }
+#xp-bar { display: block; height: 100%; background: var(--leaf); width: 0%; transition: width 0.3s; }
+
+#tools { left: 12px; top: 120px; display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.tool-btn { padding: 12px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-dim); transition: 0.2s; }
+.tool-btn.active { background: var(--glass-hi); color: var(--leaf); box-shadow: 0 0 0 2px var(--leaf); }
+
+#cam { right: 12px; bottom: 12px; display: flex; gap: 8px; padding: 8px; }
+.txt { font-size: 18px; font-weight: bold; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,0.2); }
+
+#title { position: absolute; inset: 0; background: var(--glass); display: flex; align-items: center; justify-content: center; backdrop-filter: blur(20px); z-index: 100; transition: opacity 0.5s; }
+.title-card { text-align: center; padding: 40px; }
+.title-card h1 { font-family: var(--font-d); font-size: 48px; color: var(--leaf); margin: 0 0 16px; }
+.primary { background: var(--leaf); color: #000; padding: 12px 32px; border-radius: 24px; font-weight: bold; font-size: 18px; margin-top: 24px; transition: 0.2s; }
+.primary:hover { transform: scale(1.05); }
+
+/* トースト通知 */
+#toasts { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toast { background: var(--glass-hi); padding: 8px 16px; border-radius: 20px; border: 1px solid var(--line); font-weight: bold; animation: slideUp 0.3s, fadeOut 0.5s 2s forwards; }
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes fadeOut { to { opacity: 0; visibility: hidden; } }
+</style>
+</head>
+<body>
+<!-- SVGアイコン定義 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9.2c0-1.1 1.3-1.9 3-1.9s3 .8 3 1.9-1.3 1.7-3 1.9-3 .8-3 1.9 1.3 1.9 3 1.9 3-.8 3-1.9"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.9 6.4.6-4.8 4.2 1.4 6.3L12 16.9 6.4 20l1.4-6.3L3 9.5l6.4-.6z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+    <symbol id="i-ff" viewBox="0 0 24 24"><path d="M4 6l8 6-8 6zM12 6l8 6-8 6z"/></symbol>
+    <symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/></symbol>
+    <!-- ツール用独自アイコン -->
+    <symbol id="i-hoe" viewBox="0 0 24 24"><path d="M4 20L14 10M14 10L18 6C19 5 21 7 20 8L16 12M14 10L11 7M16 12L19 15"/></symbol>
+    <symbol id="i-seed" viewBox="0 0 24 24"><path d="M12 22C12 22 6 16 6 10C6 6 9 3 12 3C15 3 18 6 18 10C18 16 12 22 12 22Z"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M12 20C12 20 7 14 7 10C7 6 9.5 4 12 4C14.5 4 17 6 17 10C17 14 12 20 12 20Z"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V7C18 5.3 16.7 4 15 4S12 5.3 12 7V10M12 10V6C12 4.3 10.7 3 9 3S6 4.3 6 6V13M6 13V8C6 6.3 4.7 5 3 5S0 6.3 0 8V16C0 20.4 3.6 24 8 24H14C18.4 24 22 20.4 22 16V12C22 10.3 20.7 9 19 9S16 10.3 16 12V14"/></symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div id="hud">
+    <!-- 時計・天気 -->
+    <section id="clock" class="glass">
+      <div class="clock-top">
+        <span id="season-dot" class="dot"></span>
+        <div class="clock-date"><b id="c-season">春</b><span id="c-day">1日目</span></div>
+        <div class="clock-time"><svg class="ic" id="c-sunmoon"><use href="#i-sun"/></svg><span id="c-time">06:00</span></div>
+      </div>
+      <div class="clock-mid">
+        <span class="wx"><svg class="ic"><use href="#i-sun"/></svg><span>はれ</span></span>
+        <div class="speed" id="time-controls">
+          <button data-speed="0"><svg class="ic"><use href="#i-pause"/></svg></button>
+          <button data-speed="1" class="active"><svg class="ic"><use href="#i-play"/></svg></button>
+          <button data-speed="5"><svg class="ic"><use href="#i-ff"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ステータス -->
+    <section id="status">
+      <div class="glass coin-card"><svg class="ic gold"><use href="#i-coin"/></svg><b id="coins">300</b></div>
+      <div class="glass lv-card">
+        <div class="lv-badge"><svg class="ic"><use href="#i-star"/></svg><b id="lv">1</b></div>
+        <div class="lv-body"><div class="lv-line"><span>農園レベル</span></div><div class="bar"><i id="xp-bar"></i></div></div>
+      </div>
+    </section>
+
+    <!-- 道具パレット -->
+    <nav id="tools" class="glass">
+      <button class="tool-btn active" data-tool="hoe"><svg class="ic"><use href="#i-hoe"/></svg>クワ</button>
+      <button class="tool-btn" data-tool="seed"><svg class="ic"><use href="#i-seed"/></svg>タネ</button>
+      <button class="tool-btn" data-tool="water"><svg class="ic"><use href="#i-water"/></svg>水やり</button>
+      <button class="tool-btn" data-tool="hand"><svg class="ic"><use href="#i-hand"/></svg>しゅうかく</button>
+    </nav>
+
+    <!-- カメラ操作 -->
+    <div id="cam" class="glass">
+      <button data-cam="left" class="txt"><svg class="ic flip"><use href="#i-rot"/></svg></button>
+      <button data-cam="right" class="txt"><svg class="ic"><use href="#i-rot"/></svg></button>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+
+  <!-- タイトル画面 -->
+  <div id="title">
+    <div class="title-card">
+      <h1>やすらぎ農園</h1>
+      <p class="title-sub">耕して、育てて、ゆっくり暮らす。<br>マウス操作で農園を広げましょう。</p>
+      <button id="btn-new" class="primary">はじめる</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/**
+ * 高品質・単一ファイル版 3Dファームロジック
+ */
+
+// --- ゲーム状態管理 ---
+const state = {
+  started: false,
+  time: 6, // 0-24
+  day: 1,
+  speed: 1,
+  coins: 300,
+  level: 1,
+  xp: 0,
+  reqXp: 100,
+  activeTool: 'hoe', // hoe, seed, water, hand
+  gridSize: 7,
+  cells: [] // 畑のデータ
+};
+
+// --- Three.js セットアップ ---
+const canvas = document.getElementById('gl');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x84c9f3);
+// 柔らかなフォグで奥行きを表現
+scene.fog = new THREE.Fog(0x84c9f3, 10, 40);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+let camAngle = Math.PI / 4;
+const camRadius = 18;
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+// --- ライティング（昼夜サイクル用） ---
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+scene.add(ambientLight);
+
+const sunLight = new THREE.DirectionalLight(0xffffee, 1.2);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 1024;
+sunLight.shadow.mapSize.height = 1024;
+sunLight.shadow.camera.left = -10;
+sunLight.shadow.camera.right = 10;
+sunLight.shadow.camera.top = 10;
+sunLight.shadow.camera.bottom = -10;
+scene.add(sunLight);
+
+// --- マテリアル定義 ---
+const mats = {
+  grass: new THREE.MeshStandardMaterial({ color: 0x4f9c5c, roughness: 0.8 }),
+  soilRaw: new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.9 }),
+  soilWet: new THREE.MeshStandardMaterial({ color: 0x5c3a18, roughness: 0.6 }),
+  stem: new THREE.MeshStandardMaterial({ color: 0x92d68c }),
+  fruit: new THREE.MeshStandardMaterial({ color: 0xff6b6b, roughness: 0.4 }),
+  selector: new THREE.MeshBasicMaterial({ color: 0xffd36b, wireframe: true, transparent: true, opacity: 0.5 })
+};
+
+// --- ワールド構築 ---
+const worldGroup = new THREE.Group();
+scene.add(worldGroup);
+
+// ベースの地面
+const groundGeo = new THREE.BoxGeometry(20, 1, 20);
+const ground = new THREE.Mesh(groundGeo, mats.grass);
+ground.position.y = -0.5;
+ground.receiveShadow = true;
+worldGroup.add(ground);
+
+// 畑のグリッド生成
+const cellGeo = new THREE.BoxGeometry(0.95, 0.1, 0.95);
+const offset = (state.gridSize - 1) / 2;
+
+for (let x = 0; x < state.gridSize; x++) {
+  for (let z = 0; z < state.gridSize; z++) {
+    const mesh = new THREE.Mesh(cellGeo, mats.grass);
+    mesh.position.set(x - offset, 0.05, z - offset);
+    mesh.receiveShadow = true;
+    worldGroup.add(mesh);
+    
+    state.cells.push({
+      x, z,
+      mesh,
+      state: 'grass', // grass, soil, planted, growing, ready
+      watered: false,
+      growth: 0,
+      cropObj: null
+    });
+  }
+}
+
+// 選択カーソル
+const selectorGeo = new THREE.BoxGeometry(1.05, 0.15, 1.05);
+const selector = new THREE.Mesh(selectorGeo, mats.selector);
+selector.visible = false;
+worldGroup.add(selector);
+
+// --- インタラクション (Raycaster) ---
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let hoveredCell = null;
+
+function getIntersects(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  return raycaster.intersectObjects(state.cells.map(c => c.mesh));
+}
+
+function handlePointerMove(e) {
+  if (!state.started) return;
+  const intersects = getIntersects(e);
+  if (intersects.length > 0) {
+    const mesh = intersects[0].object;
+    hoveredCell = state.cells.find(c => c.mesh === mesh);
+    selector.position.copy(mesh.position);
+    selector.visible = true;
+  } else {
+    hoveredCell = null;
+    selector.visible = false;
+  }
+}
+
+function handleInteract() {
+  if (!hoveredCell || !state.started) return;
+  const c = hoveredCell;
+
+  if (state.activeTool === 'hoe' && c.state === 'grass') {
+    c.state = 'soil';
+    c.mesh.material = mats.soilRaw;
+    showToast("耕しました");
+  } 
+  else if (state.activeTool === 'seed' && c.state === 'soil') {
+    if (state.coins >= 10) {
+      updateCoins(-10);
+      c.state = 'planted';
+      c.growth = 0;
+      createCropModel(c);
+      showToast("-10 コイン (種まき)");
+    } else {
+      showToast("コインが足りません！");
+    }
+  }
+  else if (state.activeTool === 'water' && (c.state === 'soil' || c.state === 'planted' || c.state === 'growing')) {
+    c.watered = true;
+    c.mesh.material = mats.soilWet;
+    showToast("水をやりました");
+  }
+  else if (state.activeTool === 'hand' && c.state === 'ready') {
+    // 収穫
+    c.state = 'soil';
+    c.watered = false;
+    c.mesh.material = mats.soilRaw;
+    worldGroup.remove(c.cropObj);
+    c.cropObj = null;
+    
+    updateCoins(50);
+    updateXp(20);
+    showToast("+50 コイン！ (収穫)");
+  }
+}
+
+window.addEventListener('pointermove', handlePointerMove);
+window.addEventListener('pointerdown', (e) => {
+  handlePointerMove(e);
+  handleInteract();
+});
+
+// 作物の3Dモデル生成・更新
+function createCropModel(cell) {
+  const group = new THREE.Group();
+  group.position.copy(cell.mesh.position);
+  group.position.y += 0.1;
+  
+  // 芽
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3), mats.stem);
+  stem.position.y = 0.15;
+  stem.castShadow = true;
+  group.add(stem);
+  
+  group.scale.set(0.1, 0.1, 0.1); // 初期サイズ
+  worldGroup.add(group);
+  cell.cropObj = group;
+}
+
+function updateCropVisuals(cell) {
+  if (!cell.cropObj) return;
+  const s = 0.1 + (cell.growth * 0.9); // 0.1 to 1.0
+  cell.cropObj.scale.set(s, s, s);
+  
+  // 収穫可能になったら実をつける
+  if (cell.growth >= 1.0 && cell.state !== 'ready') {
+    cell.state = 'ready';
+    const fruitGeo = new THREE.SphereGeometry(0.2);
+    const fruit1 = new THREE.Mesh(fruitGeo, mats.fruit);
+    fruit1.position.set(0.1, 0.3, 0.1);
+    const fruit2 = new THREE.Mesh(fruitGeo, mats.fruit);
+    fruit2.position.set(-0.1, 0.4, -0.1);
+    cell.cropObj.add(fruit1, fruit2);
+  }
+}
+
+// --- UI / ロジック更新 ---
+function updateCoins(val) {
+  state.coins += val;
+  document.getElementById('coins').innerText = state.coins;
+}
+
+function updateXp(val) {
+  state.xp += val;
+  if (state.xp >= state.reqXp) {
+    state.xp -= state.reqXp;
+    state.level++;
+    state.reqXp = Math.floor(state.reqXp * 1.5);
+    document.getElementById('lv').innerText = state.level;
+    showToast("レベルアップ！");
+  }
+  document.getElementById('xp-bar').style.width = `${(state.xp / state.reqXp) * 100}%`;
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerText = msg;
+  document.getElementById('toasts').appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+// ツール切り替えイベント
+document.querySelectorAll('.tool-btn').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+    e.currentTarget.classList.add('active');
+    state.activeTool = e.currentTarget.dataset.tool;
+  });
+});
+
+// スピード切り替えイベント
+document.querySelectorAll('#time-controls button').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    document.querySelectorAll('#time-controls button').forEach(b => b.classList.remove('active'));
+    const target = e.currentTarget;
+    target.classList.add('active');
+    state.speed = parseFloat(target.dataset.speed);
+  });
+});
+
+// カメラ回転
+document.querySelectorAll('[data-cam]').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    const dir = e.currentTarget.dataset.cam === 'left' ? 1 : -1;
+    camAngle += dir * (Math.PI / 4);
+  });
+});
+
+// タイトル画面
+document.getElementById('btn-new').addEventListener('click', () => {
+  document.getElementById('title').style.opacity = '0';
+  setTimeout(() => {
+    document.getElementById('title').style.display = 'none';
+    state.started = true;
+  }, 500);
+});
+
+
+// --- ゲームループ ---
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+
+  if (state.started) {
+    // タイム進行
+    state.time += (dt * state.speed * 0.5);
+    if (state.time >= 24) {
+      state.time = 0;
+      state.day++;
+      document.getElementById('c-day').innerText = `${state.day}日目`;
+      
+      // 翌日処理: 水やりのリセット
+      state.cells.forEach(c => {
+        if (c.watered) {
+          c.watered = false;
+          c.mesh.material = mats.soilRaw;
+        }
+      });
+    }
+
+    // 時計UI更新
+    const h = Math.floor(state.time).toString().padStart(2, '0');
+    const m = Math.floor((state.time % 1) * 60).toString().padStart(2, '0');
+    document.getElementById('c-time').innerText = `${h}:${m}`;
+    
+    // アイコン（昼/夜）
+    const isNight = state.time < 5 || state.time > 19;
+    document.getElementById('c-sunmoon').innerHTML = `<use href="#i-${isNight ? 'moon' : 'sun'}"/>`;
+
+    // 太陽と環境光のアニメーション
+    const sunAngle = (state.time / 24) * Math.PI * 2 - Math.PI / 2;
+    sunLight.position.set(Math.cos(sunAngle) * 20, Math.sin(sunAngle) * 20, 10);
+    
+    let intensity = Math.sin(sunAngle);
+    intensity = Math.max(0.1, Math.min(1.0, intensity * 2));
+    sunLight.intensity = intensity;
+    ambientLight.intensity = 0.2 + (intensity * 0.4);
+    
+    // 背景色（空）の推移
+    const skyBase = new THREE.Color(0x84c9f3);
+    const nightBase = new THREE.Color(0x10201a);
+    scene.background = skyBase.clone().lerp(nightBase, 1 - intensity);
+    scene.fog.color = scene.background;
+
+    // 作物の成長
+    state.cells.forEach(c => {
+      if (c.state === 'planted' || c.state === 'growing') {
+        c.state = 'growing';
+        // 水が与えられている場合のみ成長
+        if (c.watered) {
+          c.growth += (dt * state.speed * 0.05); // 成長速度
+          c.growth = Math.min(1.0, c.growth);
+          updateCropVisuals(c);
+        }
+      }
+    });
+  }
+
+  // カメラ追従（滑らかな補間）
+  const targetX = Math.cos(camAngle) * camRadius;
+  const targetZ = Math.sin(camAngle) * camRadius;
+  camera.position.x += (targetX - camera.position.x) * 0.1;
+  camera.position.z += (targetZ - camera.position.z) * 0.1;
+  camera.position.y += (12 - camera.position.y) * 0.1;
+  camera.lookAt(0, 0, 0);
+
+  renderer.render(scene, camera);
+}
+
+// リサイズ対応
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+animate();
+</script>
+</body>
+</html>
